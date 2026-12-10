@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bread-supply-2027-v1';
+const CACHE_NAME = 'Arcknowledge-2027-v1';
 const APP_SHELL = [
   './',
   './index.html',
