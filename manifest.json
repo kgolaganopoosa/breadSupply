@@ -1,7 +1,7 @@
 {
-  "name": "Bread Supply - 2027",
-  "short_name": "BreadSupply",
-  "description": "Fresh daily bread delivery for the MODISHA Community.",
+  "name": "Arcknowledge - 2027",
+  "short_name": "MODISHA",
+  "description": "Your local online grocery store for pantry staples, fresh produce, dairy, beverages, cleaning supplies, and household essentials delivered across MODISHA.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#ffffff",
