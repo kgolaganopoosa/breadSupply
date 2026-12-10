@@ -148,7 +148,7 @@
     .view { display: none; }
     .view.active { display: block; }
 
-    /* Bottom Navigation */
+    /* Bottom Navigation & Notification Badges */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
       background: var(--black); color: #fff;
@@ -157,12 +157,34 @@
       padding: 6px 0;
     }
     .nav-item {
+      position: relative;
       background: none; border: none; color: #94a3b8;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 3px; padding: 6px 4px; font-size: 0.74rem; font-weight: 600; cursor: pointer;
     }
     .nav-item.active { color: var(--lime); }
     .nav-item svg { width: 20px; height: 20px; }
+    .nav-badge {
+      position: absolute;
+      top: 2px;
+      right: calc(50% - 20px);
+      background: var(--lime);
+      color: var(--black);
+      font-size: 0.65rem;
+      font-weight: 800;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--black);
+      line-height: 1;
+    }
+    .nav-badge.hidden {
+      display: none !important;
+    }
 
     /* Slide-in Cart Drawer */
     .overlay {
@@ -487,14 +509,17 @@
       <span>Home</span>
     </button>
     <button class="nav-item" data-view="orders" onclick="switchView('orders')">
+      <span id="badge-orders" class="nav-badge hidden">0</span>
       <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
       <span>Orders</span>
     </button>
     <button class="nav-item" data-view="inbox" onclick="switchView('inbox')">
+      <span id="badge-inbox" class="nav-badge hidden">0</span>
       <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
       <span>Inbox</span>
     </button>
     <button class="nav-item" data-view="receipts" onclick="switchView('receipts')">
+      <span id="badge-receipts" class="nav-badge hidden">0</span>
       <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z"/></svg>
       <span>Receipts</span>
     </button>
@@ -693,6 +718,7 @@
     let cart = JSON.parse(localStorage.getItem('bs2027_cart') || '[]');
     let authMode = 'login';
     let deferredPrompt = null;
+    let badgePollInterval = null;
 
     // Register Service Worker
     if ('serviceWorker' in navigator) {
@@ -780,6 +806,9 @@
       });
 
       await loadProducts();
+
+      if (badgePollInterval) clearInterval(badgePollInterval);
+      badgePollInterval = setInterval(refreshNavBadges, 30000);
     }
 
     async function syncAuthState(user) {
@@ -796,6 +825,7 @@
         authBtn.onclick = openAuthModal;
         adminBtn.classList.add('hidden');
         profBtn.classList.add('hidden');
+        await refreshNavBadges();
         renderCart();
         return;
       }
@@ -822,13 +852,68 @@
         adminBtn.classList.add('hidden');
       }
 
+      await refreshNavBadges();
       renderCart();
+    }
+
+    // =========================================================================
+    // NOTIFICATION BADGES LOGIC
+    // =========================================================================
+    function setNavBadge(id, count) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (count > 0) {
+        el.textContent = count > 99 ? '99+' : count;
+        el.classList.remove('hidden');
+      } else {
+        el.textContent = '0';
+        el.classList.add('hidden');
+      }
+    }
+
+    async function refreshNavBadges() {
+      if (!sb || !currentUser) {
+        setNavBadge('badge-orders', 0);
+        setNavBadge('badge-inbox', 0);
+        setNavBadge('badge-receipts', 0);
+        return;
+      }
+
+      // 1. Active Orders Count (Pending, Accepted, In Progress)
+      const { count: activeOrdersCount } = await sb
+        .from('orders')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', currentUser.id)
+        .in('status', ['Pending', 'Accepted', 'In Progress']);
+
+      setNavBadge('badge-orders', activeOrdersCount || 0);
+
+      // 2. Unread Inbox Messages (Admin / System messages after last seen timestamp)
+      const lastSeenInbox = localStorage.getItem(`bs2027_seen_inbox_${currentUser.id}`) || '1970-01-01T00:00:00Z';
+      const { count: unreadMsgsCount } = await sb
+        .from('messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', currentUser.id)
+        .neq('sender_role', 'user')
+        .gt('created_at', lastSeenInbox);
+
+      setNavBadge('badge-inbox', unreadMsgsCount || 0);
+
+      // 3. New Receipts Count (Issued after last seen timestamp)
+      const lastSeenReceipts = localStorage.getItem(`bs2027_seen_receipts_${currentUser.id}`) || '1970-01-01T00:00:00Z';
+      const { count: newReceiptsCount } = await sb
+        .from('receipts')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', currentUser.id)
+        .gt('issued_at', lastSeenReceipts);
+
+      setNavBadge('badge-receipts', newReceiptsCount || 0);
     }
 
     // =========================================================================
     // 2. NAVIGATION & MODALS
     // =========================================================================
-    function switchView(viewName) {
+    async function switchView(viewName) {
       if (viewName === 'admin' && !isAdminUser) {
         showToast('Access denied. Admin privileges required.', true);
         return;
@@ -841,10 +926,27 @@
         btn.classList.toggle('active', btn.dataset.view === viewName);
       });
 
-      if (viewName === 'orders') loadUserOrders();
-      if (viewName === 'inbox') loadUserMessages();
-      if (viewName === 'receipts') loadUserReceipts();
-      if (viewName === 'admin') loadAdminData();
+      if (viewName === 'orders') {
+        await loadUserOrders();
+        await refreshNavBadges();
+      }
+      if (viewName === 'inbox') {
+        if (currentUser) {
+          localStorage.setItem(`bs2027_seen_inbox_${currentUser.id}`, new Date().toISOString());
+          setNavBadge('badge-inbox', 0);
+        }
+        await loadUserMessages();
+      }
+      if (viewName === 'receipts') {
+        if (currentUser) {
+          localStorage.setItem(`bs2027_seen_receipts_${currentUser.id}`, new Date().toISOString());
+          setNavBadge('badge-receipts', 0);
+        }
+        await loadUserReceipts();
+      }
+      if (viewName === 'admin') {
+        await loadAdminData();
+      }
     }
 
     function openModal(id) { document.getElementById(id).classList.add('open'); }
@@ -1265,6 +1367,7 @@
         closeModal('checkoutModal');
         showToast('Order placed! Track its live status in Orders.');
         await loadProducts();
+        await refreshNavBadges();
         switchView('orders');
       } catch (err) {
         showToast(err.message || 'Could not place order.', true);
@@ -1359,6 +1462,7 @@
 
       if (error) return showToast(error.message, true);
       input.value = '';
+      localStorage.setItem(`bs2027_seen_inbox_${currentUser.id}`, new Date().toISOString());
       loadUserMessages();
     }
 
@@ -1495,6 +1599,7 @@
       const { error } = await sb.from('orders').update({ status: newStatus }).eq('id', orderId);
       if (error) return showToast(error.message, true);
       showToast(`Order marked ${newStatus}.`);
+      await refreshNavBadges();
       loadAdminData();
     }
 
