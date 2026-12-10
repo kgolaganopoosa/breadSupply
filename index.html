@@ -480,11 +480,11 @@
         <form onsubmit="saveSupabaseConfig(event)">
           <div class="form-group">
             <label>Supabase Project URL</label>
-            <input type="url" id="cfgUrlAdmin" placeholder="https://your-project.supabase.co" required />
+            <input type="url" id="cfgUrlAdmin" value="https://wrylzapcxpgxnhxvcimb.supabase.co/" placeholder="https://your-project.supabase.co" required />
           </div>
           <div class="form-group">
             <label>Supabase Anon Public Key</label>
-            <input type="text" id="cfgKeyAdmin" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required />
+            <input type="text" id="cfgKeyAdmin" value="sb_publishable_-CPmbMmA8ljtUr1UZ-mDxw_L42z5Vgo" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required />
           </div>
           <button type="submit" class="btn btn-black">Save &amp; Reconnect</button>
         </form>
@@ -510,7 +510,7 @@
     </button>
     <button class="nav-item" data-view="orders" onclick="switchView('orders')">
       <span id="badge-orders" class="nav-badge hidden">0</span>
-      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 0 012-2h2a2 2 0 012 2"/></svg>
       <span>Orders</span>
     </button>
     <button class="nav-item" data-view="inbox" onclick="switchView('inbox')">
@@ -693,11 +693,11 @@
       <form onsubmit="saveSupabaseConfig(event, true)">
         <div class="form-group">
           <label>Project URL</label>
-          <input type="url" id="cfgUrlModal" placeholder="https://xyzcompany.supabase.co" required />
+          <input type="url" id="cfgUrlModal" value="https://wrylzapcxpgxnhxvcimb.supabase.co/" placeholder="https://xyzcompany.supabase.co" required />
         </div>
         <div class="form-group">
           <label>Anon Public Key</label>
-          <input type="text" id="cfgKeyModal" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required />
+          <input type="text" id="cfgKeyModal" value="sb_publishable_-CPmbMmA8ljtUr1UZ-mDxw_L42z5Vgo" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." required />
         </div>
         <button type="submit" class="btn btn-lime" style="width:100%;">Save &amp; Connect</button>
       </form>
@@ -708,6 +708,8 @@
     // =========================================================================
     // 1. STATE & INITIALIZATION
     // =========================================================================
+    const DEFAULT_SB_URL = 'https://wrylzapcxpgxnhxvcimb.supabase.co/';
+    const DEFAULT_SB_KEY = 'sb_publishable_-CPmbMmA8ljtUr1UZ-mDxw_L42z5Vgo';
     const DELIVERY_FEE = 2.00;
     let sb = null;
     let currentUser = null;
@@ -757,10 +759,17 @@
       setTimeout(() => el.remove(), 3800);
     }
 
-    // Initialize Supabase Client from LocalStorage
+    // Initialize Supabase Client (Pre-filled with default credentials)
     function initSupabase() {
-      const url = localStorage.getItem('bs2027_sb_url');
-      const key = localStorage.getItem('bs2027_sb_key');
+      const url = localStorage.getItem('bs2027_sb_url') || DEFAULT_SB_URL;
+      const key = localStorage.getItem('bs2027_sb_key') || DEFAULT_SB_KEY;
+
+      if (!localStorage.getItem('bs2027_sb_url')) {
+        localStorage.setItem('bs2027_sb_url', url);
+      }
+      if (!localStorage.getItem('bs2027_sb_key')) {
+        localStorage.setItem('bs2027_sb_key', key);
+      }
 
       if (!url || !key) {
         document.getElementById('setupBanner').classList.remove('hidden');
@@ -771,6 +780,8 @@
       document.getElementById('setupBanner').classList.add('hidden');
       if (document.getElementById('cfgUrlAdmin')) document.getElementById('cfgUrlAdmin').value = url;
       if (document.getElementById('cfgKeyAdmin')) document.getElementById('cfgKeyAdmin').value = key;
+      if (document.getElementById('cfgUrlModal')) document.getElementById('cfgUrlModal').value = url;
+      if (document.getElementById('cfgKeyModal')) document.getElementById('cfgKeyModal').value = key;
 
       sb = window.supabase.createClient(url, key);
       return true;
@@ -952,8 +963,8 @@
     function openModal(id) { document.getElementById(id).classList.add('open'); }
     function closeModal(id) { document.getElementById(id).classList.remove('open'); }
     function openConfigModal() {
-      document.getElementById('cfgUrlModal').value = localStorage.getItem('bs2027_sb_url') || '';
-      document.getElementById('cfgKeyModal').value = localStorage.getItem('bs2027_sb_key') || '';
+      document.getElementById('cfgUrlModal').value = localStorage.getItem('bs2027_sb_url') || DEFAULT_SB_URL;
+      document.getElementById('cfgKeyModal').value = localStorage.getItem('bs2027_sb_key') || DEFAULT_SB_KEY;
       openModal('configModal');
     }
 
